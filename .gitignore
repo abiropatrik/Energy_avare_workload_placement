@@ -1,1 +1,3 @@
-
+/data_extraction/.venv
+/data_extraction/data
+/cloudsim_plus/*.txt
