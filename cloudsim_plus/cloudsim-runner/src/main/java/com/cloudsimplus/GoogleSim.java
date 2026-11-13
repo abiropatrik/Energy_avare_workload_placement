@@ -12,14 +12,15 @@ import org.cloudsimplus.hosts.Host;
 import org.cloudsimplus.hosts.HostSimple;
 import org.cloudsimplus.placementpolicies.VmPlacementPolicySimple;
 import org.cloudsimplus.resources.CoreCapacity;
+import org.cloudsimplus.schedulers.cloudlet.CloudletSchedulerTimeShared;
 import org.cloudsimplus.schedulers.vm.VmSchedulerTimeShared;
 import org.cloudsimplus.traces.google.GoogleMachineEventsTraceReader;
 import org.cloudsimplus.traces.google.GoogleTaskEventsTraceReader;
 import org.cloudsimplus.traces.google.MachineEvent;
 import org.cloudsimplus.traces.google.TaskEvent;
 import org.cloudsimplus.traces.google.TaskVmRequest;
+import org.cloudsimplus.utilizationmodels.UtilizationModel;
 import org.cloudsimplus.utilizationmodels.UtilizationModelDynamic;
-import org.cloudsimplus.utilizationmodels.UtilizationModelFull;
 import org.cloudsimplus.vms.Vm;
 import org.cloudsimplus.vms.VmSimple;
 
@@ -30,8 +31,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
 
 public class GoogleSim {
     private static final String MACHINE_EVENTS_FILE = "workload/google-traces/machine-events-sample.csv";
@@ -45,8 +44,8 @@ public class GoogleSim {
     private static final double MIPS = 1000;
 
     private static final long VM_BW = 100;
-    private static final long VM_SIZE = 10000;
-    //private static final int CLOUDLET_LENGTH = 50_000;
+    private static final long VM_SIZE = 1000;
+    private static final int CLOUDLET_LENGTH = -10_000;
     private static final long CLOUDLET_FILE_SIZE = 1024;
 
     private double pIdle = 100.0;
@@ -58,7 +57,15 @@ public class GoogleSim {
 
     public static void main(String[] args) {
         try {
-            java.io.PrintStream fileOut = new java.io.PrintStream(new java.io.FileOutputStream("GoogleSim_log.txt"));
+            java.nio.file.Path logPath = Paths.get("cloudsim_plus", "GoogleSim_log.txt");
+            if (!Files.isDirectory(Paths.get("cloudsim_plus"))) {
+                if (Files.isDirectory(Paths.get("..", "cloudsim-runner"))) {
+                    logPath = Paths.get("..", "GoogleSim_log.txt");
+                } else {
+                    logPath = Paths.get("GoogleSim_log.txt");
+                }
+            }
+            java.io.PrintStream fileOut = new java.io.PrintStream(new java.io.FileOutputStream(logPath.toFile()));
             System.setOut(fileOut);
             System.setErr(fileOut);
         } catch (java.io.FileNotFoundException e) {
@@ -75,19 +82,20 @@ public class GoogleSim {
 
         final Datacenter datacenter = createDatacenterFromTraceFile();
         final var taskReader = createTaskEventsReader(datacenter);
-        taskReader.process();
+        final Collection<Cloudlet> createdCloudlets = taskReader.process();
 
-        // A brókerek ne állítsák le a VM-eket, amíg minden késleltetett Cloudlet le nem futott:
+        // Keep VMs alive across the entire 2-hour (7500s) trace window so delayed tasks can execute:
         for (DatacenterBroker broker : taskReader.getBrokerManager().getBrokers()) {
             broker.setVmDestructionDelay(8000.0);
         }
 
         System.out.println("Beolvasott Hostok száma a Datacenterben: " + datacenter.getHostList().size());
-        System.out.println("Szimuláció indítása...");
+        System.out.println("Beolvasott Cloudletek száma a Trace-ből: " + createdCloudlets.size());
+        System.out.println("Szimuláció indítása (Eredeti Google Trace elhelyezés / Baseline)...");
         simulation.start();
 
         taskReader.getBrokerManager().getBrokers().stream().sorted().forEach(this::printCloudlets);
-        printEnergyEvaluation(datacenter);
+        printEnergyEvaluation(datacenter, taskReader);
     }
 
     private void loadPowerModelConfig() {
@@ -125,25 +133,20 @@ public class GoogleSim {
     }
 
     private Datacenter createDatacenterFromTraceFile() {
-        final var placementPolicy = new NonLinearEnergyAwarePlacementPolicy();
+        final var placementPolicy = new VmPlacementPolicySimple();
         final var datacenter = new DatacenterSimple(simulation, placementPolicy) {
             @Override
             protected double updateCloudletProcessing() {
-                // Minden futó vagy várakozó Cloudlet végtelen (-10000) hosszát átállítjuk 10_000 MI-re,
-                // hogy 10 másodperc alatt garantáltan befejeződjenek (SUCCESS):
+                double nextTime = super.updateCloudletProcessing();
                 for (Host host : getHostList()) {
-                    for (Vm vm : host.getVmList()) {
-                        vm.getCloudletScheduler().getCloudletExecList().forEach(ce -> {
-                            if (ce.getCloudlet().getLength() <= 0) {
-                                ce.getCloudlet().setLength(10_000);
-                            }
-                        });
+                    if (host.getPowerModel() instanceof PowerModelGoogleNonLinearTst pm) {
+                        pm.updateFromHost();
                     }
                 }
-                return super.updateCloudletProcessing();
+                return nextTime;
             }
         };
-        datacenter.setSchedulingInterval(10.0);
+        datacenter.setSchedulingInterval(1.0);
 
         final var reader = GoogleMachineEventsTraceReader.getInstance(MACHINE_EVENTS_FILE, this::createHost);
         reader.setMaxCpuCores(MAX_CORES);
@@ -164,48 +167,41 @@ public class GoogleSim {
         final var powerModel = new PowerModelGoogleNonLinearTst(pIdle, pBusy, rParam, alpha);
         host.setPowerModel(powerModel);
 
-        // Minden szerver alvó állapotban indul, csak a heurisztika ébreszti fel a szükségeseket:
-        host.setActive(false);
-
         return host;
     }
 
     private GoogleTaskEventsTraceReader createTaskEventsReader(final Datacenter datacenter) {
-        return GoogleTaskEventsTraceReader
+        final var reader = GoogleTaskEventsTraceReader
                 .getInstance(simulation, TASK_EVENTS_FILE, this::createCloudlet)
                 .mapTasksToHosts(this::createVm);
+
+        // Baseline: place VMs on the exact Host (machine_id) where they ran in the Google trace
+        datacenter.getVmPlacementPolicy().setFindHostForVmFunction(reader::findHostForVm);
+        return reader;
     }
 
     private Vm createVm(final TaskVmRequest request) {
         final long cores = Math.max(1, (long) Math.ceil(request.peakCpuCores() * MAX_CORES));
-        final long ram = Math.max(1024, (long) Math.ceil(request.peakRam() * MAX_RAM));
+        final long ram = Math.max(512, (long) Math.ceil(request.peakRam() * MAX_RAM));
         Vm vm = VmSimple.of(new CoreCapacity(cores, MIPS)).setRam(ram).setBw(VM_BW).setSize(VM_SIZE);
-        vm.setCloudletScheduler(new org.cloudsimplus.schedulers.cloudlet.CloudletSchedulerTimeShared());
+        vm.setCloudletScheduler(new CloudletSchedulerTimeShared() {
+            @Override
+            public double getAvailableMipsByCore() {
+                return getCurrentMipsShare().mips();
+            }
+        });
         return vm;
     }
-    
+
     private Cloudlet createCloudlet(final TaskEvent event) {
-        final long cores = Math.max(1, event.actualCpuCores(MAX_CORES));
-        Cloudlet cloudlet = new CloudletSimple(10_000, cores) {
-            @Override
-            public long getLength() {
-                long len = super.getLength();
-                return len > 0 ? len : 10_000;
-            }
-
-            @Override
-            public long getTotalLength() {
-                long total = super.getTotalLength();
-                return total > 0 ? total : 10_000 * cores;
-            }
-        };
-
-        return cloudlet
+        final long cores = 1;
+        final double requestedMips = Math.max(1.0, event.getResourceRequestForCpuCores() * MAX_CORES * MIPS);
+        return CloudletSimple.of(CLOUDLET_LENGTH, cores)
                 .setFileSize(CLOUDLET_FILE_SIZE)
                 .setOutputSize(CLOUDLET_FILE_SIZE)
-                .setUtilizationModelCpu(new UtilizationModelFull())
-                .setUtilizationModelBw(new UtilizationModelDynamic(0.1))
-                .setUtilizationModelRam(new UtilizationModelDynamic(0.1));
+                .setUtilizationModelCpu(new UtilizationModelDynamic(UtilizationModel.Unit.ABSOLUTE, requestedMips, requestedMips))
+                .setUtilizationModelBw(new UtilizationModelDynamic(0.01))
+                .setUtilizationModelRam(new UtilizationModelDynamic(0, event.getResourceRequestForRam()));
     }
 
     private void printCloudlets(final DatacenterBroker broker) {
@@ -213,83 +209,61 @@ public class GoogleSim {
         final var cloudlets = finished.stream().sorted(Comparator.comparingLong(Cloudlet::getId)).toList();
         new CloudletsTableBuilder(cloudlets)
                 .addColumn(new TextTableColumn("Job", "ID"), Cloudlet::getJobId, 0)
-                .setTitle("Simulation results for " + broker.getName())
+                .setTitle("Simulation results for " + broker.getName() + " (Total finished: " + cloudlets.size() + ")")
                 .build();
     }
 
-    private void printEnergyEvaluation(Datacenter datacenter) {
-        System.out.println("\n==========================================================================");
-        System.out.println("       NEM-LINEÁRIS ENERGIATUDATOS KIÉRTÉKELÉS (FAN ET AL. MODELL)       ");
-        System.out.println("==========================================================================");
+    private void printEnergyEvaluation(Datacenter datacenter, GoogleTaskEventsTraceReader taskReader) {
+        long totalFinished = taskReader.getBrokerManager().getBrokers().stream()
+                .mapToLong(b -> b.getCloudletFinishedList().size())
+                .sum();
+        long totalSuccess = taskReader.getBrokerManager().getBrokers().stream()
+                .flatMap(b -> b.getCloudletFinishedList().stream())
+                .filter(c -> c.getStatus() == Cloudlet.Status.SUCCESS)
+                .count();
+
+        System.out.println("\n==========================================================================================");
+        System.out.println("   EREDETI GOOGLE TRACE (BASELINE) ENERGIA- ÉS TERHELÉSKIÉRTÉKELÉS (FAN ET AL. MODELL)   ");
+        System.out.println("==========================================================================================");
         double totalDatacenterJoules = 0.0;
+        double totalLinearJoules = 0.0;
         int activeHostCount = 0;
 
         for (Host host : datacenter.getHostList()) {
             double hostJoules = 0.0;
+            double hostLinearJoules = 0.0;
+            double avgUtil = 0.0;
+            double maxUtil = 0.0;
             if (host.getPowerModel() instanceof PowerModelGoogleNonLinearTst pm) {
                 hostJoules = pm.getTotalEnergyConsumed();
+                hostLinearJoules = pm.getTotalLinearEnergyConsumed();
+                avgUtil = pm.getAverageActiveUtilization();
+                maxUtil = pm.getMaxUtilization();
             }
 
             totalDatacenterJoules += hostJoules;
+            totalLinearJoules += hostLinearJoules;
             boolean wasUsed = hostJoules > 0.0;
             if (wasUsed) activeHostCount++;
 
-            System.out.printf("Host %12d | Magok: %d | Állapot: %-8s | Fogyasztás: %,12.2f Joules (%.4f kWh)%n",
+            System.out.printf("Host %12d | Magok: %d | Állapot: %-6s | Átl/Max CPU: %5.2f%% / %5.2f%% | Nem-lin: %,12.2f J (%.4f kWh) | Lin: %,12.2f J%n",
                     host.getId(),
                     MAX_CORES,
                     (wasUsed ? "AKTÍV" : "ALVÓ"),
+                    avgUtil * 100.0,
+                    maxUtil * 100.0,
                     hostJoules,
-                    hostJoules / 3_600_000.0);
+                    hostJoules / 3_600_000.0,
+                    hostLinearJoules);
         }
 
-        System.out.println("--------------------------------------------------------------------------");
+        System.out.println("------------------------------------------------------------------------------------------");
+        System.out.printf("Lefutott Cloudletek (SUCCESS / Összes): %d / %d db%n", totalSuccess, totalFinished);
         System.out.printf("Aktív / Összes Host: %d / %d db%n", activeHostCount, datacenter.getHostList().size());
-        System.out.printf("Adatközpont teljes fogyasztása: %.4f kWh (%,.2f Joules)%n",
+        System.out.printf("Teljes fogyasztás (Nem-lineáris Fan et al.): %.4f kWh (%,.2f Joules)%n",
                 totalDatacenterJoules / 3_600_000.0, totalDatacenterJoules);
-        System.out.println("==========================================================================\n");
-    }
-
-    private static class NonLinearEnergyAwarePlacementPolicy extends VmPlacementPolicySimple {
-
-        @Override
-        public Optional<Host> defaultFindHostForVm(Vm vm) {
-            List<Host> hostList = getDatacenter().getHostList();
-
-            // Minden gép (az alvók is!) frissíti az óráját az aktuális szimulációs időre
-            for (Host h : hostList) {
-                if (h.getPowerModel() instanceof PowerModelGoogleNonLinearTst pm) {
-                    pm.updateFromHost();
-                }
-            }
-
-            // 1. Sűrítés: Keresünk egy MÁR AKTÍV hostot, amire ráfér a VM
-            Host bestActiveHost = hostList.stream()
-                    .filter(Host::isActive)
-                    .filter(h -> h.isSuitableForVm(vm))
-                    .max(Comparator.comparingInt(h -> h.getVmList().size()))
-                    .orElse(null);
-
-            if (bestActiveHost != null) {
-                if (bestActiveHost.getPowerModel() instanceof PowerModelGoogleNonLinearTst pm) {
-                    pm.updateFromHost();
-                }
-                return Optional.of(bestActiveHost);
-            }
-
-            // 2. Ébresztés: Ha egyik aktív gép sem bírja el, felébresztünk egy alvó gépet
-            for (Host host : hostList) {
-                if (!host.isActive() && host.isSuitableForVm(vm)) {
-                    host.setActive(true);
-                    if (host.getPowerModel() instanceof PowerModelGoogleNonLinearTst pm) {
-                        pm.updateFromHost();
-                    }
-                    System.out.printf("[HEURISZTIKA] Host %d felébresztve a(z) VM %d számára (t=%.1f s)!%n",
-                            host.getId(), vm.getId(), getDatacenter().getSimulation().clock());
-                    return Optional.of(host);
-                }
-            }
-
-            return Optional.empty();
-        }
+        System.out.printf("Teljes fogyasztás (Lineáris alapmodell):     %.4f kWh (%,.2f Joules)%n",
+                totalLinearJoules / 3_600_000.0, totalLinearJoules);
+        System.out.println("==========================================================================================\n");
     }
 }

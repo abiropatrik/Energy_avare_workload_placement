@@ -9,8 +9,15 @@ public class PowerModelGoogleNonLinearTst extends PowerModelHostSimple {
     private final double alpha;
 
     private double totalEnergyJoules = 0.0;
+    private double totalLinearEnergyJoules = 0.0;
     private double lastClock = 0.0;
     private double lastPower = 0.0;
+    private double lastLinearPower = 0.0;
+    private double maxUtilization = 0.0;
+    private double weightedUtilizationTime = 0.0;
+    private double activeTimeSeconds = 0.0;
+    private double lastUtilization = 0.0;
+    private boolean lastActive = false;
 
     public PowerModelGoogleNonLinearTst(double pIdle, double pBusy, double r, double alpha) {
         super(pBusy * alpha, pIdle * alpha);
@@ -20,54 +27,86 @@ public class PowerModelGoogleNonLinearTst extends PowerModelHostSimple {
         this.alpha = alpha;
     }
 
+    public double evaluateNonLinearPower(double utilization) {
+        double u = Math.min(1.0, Math.max(0.0, utilization));
+        if (u <= 0.0) {
+            return pIdle * alpha;
+        } else if (u >= 1.0) {
+            return pBusy * alpha;
+        }
+        double nonLinearFactor = (2.0 * u) - Math.pow(u, r);
+        return (pIdle + (pBusy - pIdle) * nonLinearFactor) * alpha;
+    }
+
+    public double evaluateLinearPower(double utilization) {
+        double u = Math.min(1.0, Math.max(0.0, utilization));
+        return (pIdle + (pBusy - pIdle) * u) * alpha;
+    }
+
     @Override
     public double getPowerInternal(double utilization) throws IllegalArgumentException {
         if (getHost() != null && !getHost().isActive()) {
-            trackEnergy(0.0);
+            trackEnergy(0.0, 0.0, 0.0, false);
             return 0.0;
         }
 
         double u = Math.min(1.0, Math.max(0.0, utilization));
+        double power = evaluateNonLinearPower(u);
+        double linearPower = evaluateLinearPower(u);
 
-        double power;
-        if (u <= 0.0) {
-            power = pIdle * alpha;
-        } else if (u >= 1.0) {
-            power = pBusy * alpha;
-        } else {
-            double nonLinearFactor = (2.0 * u) - Math.pow(u, r);
-            power = (pIdle + (pBusy - pIdle) * nonLinearFactor) * alpha;
-        }
-
-        trackEnergy(power);
+        trackEnergy(power, linearPower, u, true);
         return power;
     }
 
     public void updateFromHost() {
         if (getHost() != null) {
-            // Ha nincs közvetlen metrika, a futó VM-ek arányából becsüljük a kihasználtságot
             double u = getHost().getCpuPercentUtilization();
-            if (u <= 0.0 && !getHost().getVmList().isEmpty()) {
-                u = Math.min(1.0, getHost().getVmList().size() * 0.25);
-            }
             getPowerInternal(u);
         }
     }
 
-    private void trackEnergy(double currentPower) {
+    private void trackEnergy(double currentPower, double currentLinearPower, double currentUtil, boolean currentlyActive) {
         if (getHost() != null && getHost().getSimulation() != null) {
             double currentClock = getHost().getSimulation().clock();
             double timeDiff = currentClock - lastClock;
             if (timeDiff > 0) {
                 totalEnergyJoules += lastPower * timeDiff;
+                totalLinearEnergyJoules += lastLinearPower * timeDiff;
+                if (lastActive) {
+                    activeTimeSeconds += timeDiff;
+                    weightedUtilizationTime += lastUtilization * timeDiff;
+                }
                 lastClock = currentClock;
             }
         }
+        if (currentlyActive && currentUtil > maxUtilization) {
+            maxUtilization = currentUtil;
+        }
         lastPower = currentPower;
+        lastLinearPower = currentLinearPower;
+        lastUtilization = currentUtil;
+        lastActive = currentlyActive;
     }
 
     public double getTotalEnergyConsumed() {
         updateFromHost();
         return totalEnergyJoules;
+    }
+
+    public double getTotalLinearEnergyConsumed() {
+        updateFromHost();
+        return totalLinearEnergyJoules;
+    }
+
+    public double getMaxUtilization() {
+        return maxUtilization;
+    }
+
+    public double getAverageActiveUtilization() {
+        return activeTimeSeconds > 0 ? weightedUtilizationTime / activeTimeSeconds : 0.0;
+    }
+
+    public double getActiveTimeSeconds() {
+        return activeTimeSeconds;
     }
 }
