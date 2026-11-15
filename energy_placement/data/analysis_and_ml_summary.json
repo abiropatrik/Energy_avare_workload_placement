@@ -1,0 +1,122 @@
+{
+  "traces_source_dir": "/home/abiro/dev/msc/sem_1/Energy_avare_workload_placement/cloudsim_plus/cloudsim-runner/src/main/resources/workload/google-traces",
+  "parquet_files_used": [
+    "sample_instance_events.parquet",
+    "sample_instance_usage.parquet",
+    "sample_machine_events.parquet",
+    "sample_machine_to_pdu_mapping.parquet",
+    "sample_pdu_tables.parquet"
+  ],
+  "pdu_summary": {
+    "pdu6": {
+      "measured_power_util": 0.6418333333333334,
+      "production_power_util": 0.6012083333333333,
+      "pdu_alpha": 11.1325
+    },
+    "pdu9": {
+      "measured_power_util": 0.692875,
+      "production_power_util": 0.6165416666666667,
+      "pdu_alpha": 5.9011
+    },
+    "pdu8": {
+      "measured_power_util": 0.6487083333333333,
+      "production_power_util": 0.6048749999999999,
+      "pdu_alpha": 11.4789
+    },
+    "pdu10": {
+      "measured_power_util": 0.6770416666666667,
+      "production_power_util": 0.6047916666666666,
+      "pdu_alpha": 5.4159
+    },
+    "pdu7": {
+      "measured_power_util": 0.6457083333333333,
+      "production_power_util": 0.59925,
+      "pdu_alpha": 11.7111
+    }
+  },
+  "baseline_google_sim": {
+    "active_hosts": 100,
+    "total_non_linear_joules": 450185123.65,
+    "total_non_linear_kwh": 125.0514,
+    "total_linear_kwh": 124.7457,
+    "static_idle_kwh": 124.3701,
+    "dynamic_joules": 2452664.41,
+    "dynamic_kwh": 0.6813
+  },
+  "ml_training_report": {
+    "duration_model_r2": 0.5184,
+    "duration_model_mae_sec": 189.94,
+    "energy_model_cv_r2_mean": 0.9481,
+    "energy_model_cv_r2_std": 0.0497,
+    "energy_model_cv_mae_joules": 149.46,
+    "energy_model_cv_rmse_joules": 1818.04,
+    "energy_model_cv_mape_pct": 4.53,
+    "training_samples_real": 1262,
+    "training_samples_augmented": 10096,
+    "feature_importances": {
+      "delta_cpu_util": 0.0432,
+      "expected_duration_sec": 0.0024,
+      "cpu_time_core_sec": 0.8949,
+      "host_current_cpu_util": 0.0124,
+      "host_projected_cpu_util": 0.0063,
+      "host_total_cores": 0.0121,
+      "p_idle_scaled_watts": 0.0008,
+      "p_dyn_range_scaled_watts": 0.0276,
+      "r_exponent": 0.0004
+    }
+  },
+  "energy_aware_placement_known_duration": {
+    "active_hosts_used": 1,
+    "sleeping_hosts_count": 99,
+    "p_idle_watts_configured": 100.0,
+    "p_sleep_watts_configured": 30.0,
+    "dynamic_task_energy_joules": 1807102.94,
+    "dynamic_task_energy_kwh": 0.502,
+    "always_on_100w_idle": {
+      "description": "All 100 hosts remain at P_idle=100W (exact GoogleSim.java static baseline)",
+      "static_idle_kwh": 124.3701,
+      "dynamic_task_kwh": 0.502,
+      "total_kwh": 124.8721,
+      "total_joules": 449539562.18
+    },
+    "standby_sleep_mode": {
+      "description": "Active hosts at P_idle=100.0W, sleeping hosts at P_sleep=30.0W (non-zero standby power)",
+      "active_hosts_idle_kwh": 1.2437,
+      "sleeping_hosts_standby_kwh": 36.9379,
+      "total_static_kwh": 38.1816,
+      "dynamic_task_kwh": 0.502,
+      "total_kwh": 38.6836,
+      "total_joules": 139260967.92
+    }
+  },
+  "energy_aware_placement_predicted_duration": {
+    "active_hosts_used": 1,
+    "sleeping_hosts_count": 99,
+    "p_idle_watts_configured": 100.0,
+    "p_sleep_watts_configured": 30.0,
+    "dynamic_task_energy_joules": 1807102.94,
+    "dynamic_task_energy_kwh": 0.502,
+    "always_on_100w_idle": {
+      "description": "All 100 hosts remain at P_idle=100W (exact GoogleSim.java static baseline)",
+      "static_idle_kwh": 124.3701,
+      "dynamic_task_kwh": 0.502,
+      "total_kwh": 124.8721,
+      "total_joules": 449539562.18
+    },
+    "standby_sleep_mode": {
+      "description": "Active hosts at P_idle=100.0W, sleeping hosts at P_sleep=30.0W (non-zero standby power)",
+      "active_hosts_idle_kwh": 1.2437,
+      "sleeping_hosts_standby_kwh": 36.9379,
+      "total_static_kwh": 38.1816,
+      "dynamic_task_kwh": 0.502,
+      "total_kwh": 38.6836,
+      "total_joules": 139260967.92
+    }
+  },
+  "savings_summary": {
+    "dynamic_task_energy_savings_pct": 26.32,
+    "dynamic_task_energy_saved_joules": 645561.47,
+    "total_savings_with_30w_standby_sleep_pct": 69.07,
+    "total_savings_if_all_100_hosts_stay_at_100w_idle_pct": 0.1434
+  }
+}
