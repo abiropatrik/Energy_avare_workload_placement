@@ -1,11 +1,10 @@
 """
-CLI and Lightweight REST Server for Cross-Language Integration (Java CloudSim Plus / Python / etc.).
+CLI and Lightweight REST Server for Runtime Task Placement (`energy_placement`).
 
 Provides:
-1. `energy-placement train`: Parse GoogleSim_log.txt + Parquet files in `workload/google-traces`, train the ML model, and save artifacts.
-2. `energy-placement predict`: Predict energy for a single (TaskInput, HostState) JSON payload.
-3. `energy-placement place`: Select the best host for a TaskInput across candidate HostStates.
-4. `energy-placement serve`: Run a fast zero-dependency HTTP JSON API server on localhost
+1. `energy-placement predict`: Predict energy for a single (TaskInput, HostState) JSON payload.
+2. `energy-placement place`: Select the best host for a TaskInput across candidate HostStates.
+3. `energy-placement serve`: Run a fast HTTP JSON API server on localhost
    so Java (`HttpClient`) or other services can request energy predictions or host placements.
 """
 
@@ -17,10 +16,8 @@ from pathlib import Path
 import sys
 from typing import Any, Dict
 
-from .log_parser import GoogleSimLogParser
 from .models import HostState, TaskInput
-from .placer import EnergyAwarePlacementEngine
-from .predictor import TaskEnergyPredictor
+from .placer import EnergyAwarePlacementEngine, TaskEnergyPredictor
 
 
 class PlacementRequestHandler(BaseHTTPRequestHandler):
@@ -74,50 +71,29 @@ class PlacementRequestHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Energy-Aware Workload Placement CLI & Server")
+    parser = argparse.ArgumentParser(description="Energy-Aware Workload Placement Runtime CLI & Server")
     sub = parser.add_subparsers(dest="command", required=True)
-
-    # train
-    p_train = sub.add_parser("train", help="Parse GoogleSim_log.txt + Parquet traces and train the ML predictor")
-    p_train.add_argument("--log", required=True, help="Path to GoogleSim_log.txt")
-    p_train.add_argument(
-        "--traces-dir",
-        default=None,
-        help="Path to directory containing the 5 Parquet files (defaults to cloudsim-runner/src/main/resources/workload/google-traces)",
-    )
-    p_train.add_argument("--out", default="models/task_energy_predictor.joblib", help="Output model path")
 
     # predict
     p_pred = sub.add_parser("predict", help="Predict marginal energy for a JSON task+host input")
-    p_pred.add_argument("--model", required=True, help="Path to trained .joblib model")
+    p_pred.add_argument("--model", default=None, help="Optional path to .joblib model (defaults to bundled model)")
     p_pred.add_argument("--json", required=True, help="JSON string or @filepath with {'task': ..., 'host': ...}")
 
     # place
     p_place = sub.add_parser("place", help="Select optimal host for a JSON task+candidate_hosts input")
-    p_place.add_argument("--model", required=True, help="Path to trained .joblib model")
+    p_place.add_argument("--model", default=None, help="Optional path to .joblib model (defaults to bundled model)")
     p_place.add_argument("--json", required=True, help="JSON string or @filepath with {'task': ..., 'candidate_hosts': [...]}")
 
     # serve
     p_serve = sub.add_parser("serve", help="Start HTTP REST bridge for Java / CloudSim Plus")
-    p_serve.add_argument("--model", required=True, help="Path to trained .joblib model")
+    p_serve.add_argument("--model", default=None, help="Optional path to .joblib model (defaults to bundled model)")
     p_serve.add_argument("--host", default="127.0.0.1", help="Bind address")
     p_serve.add_argument("--port", type=int, default=8765, help="Bind port")
     p_serve.add_argument("--max-cpu", type=float, default=0.90, help="Max host CPU threshold (0..1)")
 
     args = parser.parse_args()
 
-    if args.command == "train":
-        log_parser = GoogleSimLogParser(
-            log_path=args.log,
-            traces_dir=args.traces_dir,
-        )
-        analysis = log_parser.parse()
-        predictor = TaskEnergyPredictor()
-        report = predictor.fit_from_parsed_log(analysis.cloudlets, analysis.power_profile)
-        predictor.save(args.out)
-        print(json.dumps({"model_saved": args.out, "report": report.__dict__, "pdu_summary": analysis.pdu_summary}, indent=2))
-
-    elif args.command in ("predict", "place"):
+    if args.command in ("predict", "place"):
         predictor = TaskEnergyPredictor.load(args.model)
         engine = EnergyAwarePlacementEngine(predictor)
         raw_json = Path(args.json[1:]).read_text("utf-8") if args.json.startswith("@") else args.json

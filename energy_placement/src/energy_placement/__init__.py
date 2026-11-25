@@ -1,5 +1,8 @@
 """
 Reusable ML-driven Energy-Aware Workload Placement Package.
+
+Contains only the runtime data contracts (`models.py`) and placement/inference
+engine (`placer.py`) required to decide where a new task should be located.
 """
 
 from .models import (
@@ -9,14 +12,10 @@ from .models import (
     HostEnergyEvaluation,
     PlacementDecision,
 )
-from .log_parser import (
-    GoogleSimLogParser,
-    ParsedCloudletRecord,
-    ParsedHostSummary,
-    SimulationLogAnalysis,
+from .placer import (
+    TaskEnergyPredictor,
+    EnergyAwarePlacementEngine,
 )
-from .predictor import TaskEnergyPredictor, ModelTrainingReport
-from .placer import EnergyAwarePlacementEngine
 
 __all__ = [
     "PowerProfile",
@@ -24,11 +23,6 @@ __all__ = [
     "HostState",
     "HostEnergyEvaluation",
     "PlacementDecision",
-    "GoogleSimLogParser",
-    "ParsedCloudletRecord",
-    "ParsedHostSummary",
-    "SimulationLogAnalysis",
     "TaskEnergyPredictor",
-    "ModelTrainingReport",
     "EnergyAwarePlacementEngine",
 ]

@@ -1,0 +1,238 @@
+{
+  "selected_models": {
+    "stage1_duration_model": "HistGradientBoostingRegressor(loss='absolute_error', max_iter=200, learning_rate=0.03, max_depth=4, min_samples_leaf=20, l2_regularization=1.0)",
+    "stage2_energy_model": "HistGradientBoostingRegressor(max_iter=500, learning_rate=0.05, max_depth=10, min_samples_leaf=5, l2_regularization=1e-3)"
+  },
+  "stage1_duration_benchmark": [
+    {
+      "model": "HistGBR (L1 loss, iter=200, lr=0.03, depth=4, leaf=20, l2=1.0) [SELECTED]",
+      "cv_mae_sec": 146.64,
+      "cv_rmse_sec": 654.4,
+      "cv_r2": -0.0053,
+      "train_r2": -0.0019,
+      "fit_time_sec": 1.06
+    },
+    {
+      "model": "RandomForest (L1 loss, n=200, depth=6, leaf=10)",
+      "cv_mae_sec": 149.61,
+      "cv_rmse_sec": 657.18,
+      "cv_r2": -0.0136,
+      "train_r2": -0.0086,
+      "fit_time_sec": 2.07
+    },
+    {
+      "model": "GradientBoosting (L1 loss, n=200, lr=0.03, depth=3, leaf=15)",
+      "cv_mae_sec": 155.4,
+      "cv_rmse_sec": 656.72,
+      "cv_r2": -0.0124,
+      "train_r2": -0.0094,
+      "fit_time_sec": 3.19
+    },
+    {
+      "model": "ExtraTrees (L1 loss, n=200, depth=6, leaf=10)",
+      "cv_mae_sec": 157.33,
+      "cv_rmse_sec": 657.73,
+      "cv_r2": -0.0154,
+      "train_r2": -0.0127,
+      "fit_time_sec": 1.55
+    },
+    {
+      "model": "HistGBR (log1p target, iter=200, lr=0.03, depth=4, leaf=20, l2=1.0)",
+      "cv_mae_sec": 173.65,
+      "cv_rmse_sec": 659.71,
+      "cv_r2": -0.0216,
+      "train_r2": 0.0393,
+      "fit_time_sec": 0.75
+    },
+    {
+      "model": "HistGBR (L2 loss, iter=150, lr=0.03, depth=4, leaf=15, l2=1.0)",
+      "cv_mae_sec": 245.38,
+      "cv_rmse_sec": 660.48,
+      "cv_r2": -0.0243,
+      "train_r2": 0.2405,
+      "fit_time_sec": 0.57
+    },
+    {
+      "model": "HistGBR (baseline L2: iter=250, lr=0.05, depth=6)",
+      "cv_mae_sec": 285.72,
+      "cv_rmse_sec": 679.63,
+      "cv_r2": -0.0858,
+      "train_r2": 0.5186,
+      "fit_time_sec": 1.21
+    },
+    {
+      "model": "HistGBR (L2 loss, iter=300, lr=0.05, depth=8, leaf=10, l2=0.1)",
+      "cv_mae_sec": 311.11,
+      "cv_rmse_sec": 696.64,
+      "cv_r2": -0.1396,
+      "train_r2": 0.7463,
+      "fit_time_sec": 2.17
+    },
+    {
+      "model": "RandomForest (L2 loss, n=200, depth=8, leaf=5)",
+      "cv_mae_sec": 242.0,
+      "cv_rmse_sec": 659.5,
+      "cv_r2": -0.021,
+      "train_r2": 0.275,
+      "fit_time_sec": 1.43
+    },
+    {
+      "model": "RandomForest (L2 loss, n=300, depth=12, leaf=2)",
+      "cv_mae_sec": 249.83,
+      "cv_rmse_sec": 669.86,
+      "cv_r2": -0.0541,
+      "train_r2": 0.5632,
+      "fit_time_sec": 2.16
+    },
+    {
+      "model": "ExtraTrees (L2 loss, n=200, depth=10, leaf=4)",
+      "cv_mae_sec": 239.4,
+      "cv_rmse_sec": 657.02,
+      "cv_r2": -0.0132,
+      "train_r2": 0.3181,
+      "fit_time_sec": 0.88
+    },
+    {
+      "model": "GradientBoosting (L2 loss, n=200, lr=0.05, depth=4, sub=0.8)",
+      "cv_mae_sec": 265.84,
+      "cv_rmse_sec": 691.72,
+      "cv_r2": -0.1222,
+      "train_r2": 0.8118,
+      "fit_time_sec": 2.08
+    },
+    {
+      "model": "Ridge (alpha=10.0)",
+      "cv_mae_sec": 237.87,
+      "cv_rmse_sec": 659.63,
+      "cv_r2": -0.0213,
+      "train_r2": 0.0057,
+      "fit_time_sec": 0.03
+    },
+    {
+      "model": "Poly2 + Ridge (alpha=100.0)",
+      "cv_mae_sec": 259.31,
+      "cv_rmse_sec": 702.31,
+      "cv_r2": -0.1604,
+      "train_r2": 0.0603,
+      "fit_time_sec": 0.03
+    },
+    {
+      "model": "MLP (hidden=(128, 64), alpha=1.0)",
+      "cv_mae_sec": 256.51,
+      "cv_rmse_sec": 664.52,
+      "cv_r2": -0.036,
+      "train_r2": 0.0867,
+      "fit_time_sec": 8.36
+    }
+  ],
+  "stage2_energy_benchmark": [
+    {
+      "model": "HistGBR (iter=500, lr=0.05, depth=10, leaf=5, l2=1e-3) [SELECTED]",
+      "kfold_r2": 0.9522,
+      "kfold_mae_joules": 135.8,
+      "kfold_rmse_joules": 1724.16,
+      "kfold_mape_pct": 4.18,
+      "group_kfold_r2": 0.9225,
+      "fit_time_sec": 9.12
+    },
+    {
+      "model": "HistGBR (iter=600, lr=0.04, depth=12, leaf=5, l2=1e-4)",
+      "kfold_r2": 0.9512,
+      "kfold_mae_joules": 138.51,
+      "kfold_rmse_joules": 1754.13,
+      "kfold_mape_pct": 4.21,
+      "group_kfold_r2": 0.9241,
+      "fit_time_sec": 10.91
+    },
+    {
+      "model": "HistGBR (baseline: iter=350, lr=0.05, depth=8, leaf=10, l2=1e-3)",
+      "kfold_r2": 0.9481,
+      "kfold_mae_joules": 149.46,
+      "kfold_rmse_joules": 1818.04,
+      "kfold_mape_pct": 4.53,
+      "group_kfold_r2": 0.9145,
+      "fit_time_sec": 6.04
+    },
+    {
+      "model": "GradientBoosting (n=300, lr=0.05, depth=6, sub=0.8)",
+      "kfold_r2": 0.9485,
+      "kfold_mae_joules": 141.19,
+      "kfold_rmse_joules": 1860.85,
+      "kfold_mape_pct": 4.37,
+      "group_kfold_r2": 0.9085,
+      "fit_time_sec": 42.56
+    },
+    {
+      "model": "GradientBoosting (n=500, lr=0.05, depth=7, sub=0.85)",
+      "kfold_r2": 0.9277,
+      "kfold_mae_joules": 160.22,
+      "kfold_rmse_joules": 2181.35,
+      "kfold_mape_pct": 4.22,
+      "group_kfold_r2": 0.9017,
+      "fit_time_sec": 87.29
+    },
+    {
+      "model": "ExtraTrees (n=300, depth=None, leaf=1)",
+      "kfold_r2": 0.8913,
+      "kfold_mae_joules": 206.11,
+      "kfold_rmse_joules": 2710.18,
+      "kfold_mape_pct": 5.12,
+      "group_kfold_r2": 0.8677,
+      "fit_time_sec": 7.78
+    },
+    {
+      "model": "ExtraTrees (n=200, depth=16, leaf=2)",
+      "kfold_r2": 0.8576,
+      "kfold_mae_joules": 246.54,
+      "kfold_rmse_joules": 3114.69,
+      "kfold_mape_pct": 7.64,
+      "group_kfold_r2": 0.8425,
+      "fit_time_sec": 3.32
+    },
+    {
+      "model": "RandomForest (n=300, depth=None, leaf=1)",
+      "kfold_r2": 0.879,
+      "kfold_mae_joules": 243.32,
+      "kfold_rmse_joules": 2846.44,
+      "kfold_mape_pct": 7.1,
+      "group_kfold_r2": 0.8425,
+      "fit_time_sec": 12.06
+    },
+    {
+      "model": "RandomForest (n=200, depth=14, leaf=2)",
+      "kfold_r2": 0.8647,
+      "kfold_mae_joules": 263.83,
+      "kfold_rmse_joules": 3013.16,
+      "kfold_mape_pct": 8.07,
+      "group_kfold_r2": 0.8333,
+      "fit_time_sec": 6.35
+    },
+    {
+      "model": "MLP (hidden=(128, 64), alpha=1e-3)",
+      "kfold_r2": 0.6179,
+      "kfold_mae_joules": 247.02,
+      "kfold_rmse_joules": 4670.42,
+      "kfold_mape_pct": 7.47,
+      "group_kfold_r2": -1.1838,
+      "fit_time_sec": 54.59
+    },
+    {
+      "model": "Poly2 + Ridge (alpha=1.0)",
+      "kfold_r2": -88083.1317,
+      "kfold_mae_joules": 27230.56,
+      "kfold_rmse_joules": 1131721.65,
+      "kfold_mape_pct": 390.74,
+      "group_kfold_r2": -13276.481,
+      "fit_time_sec": 0.35
+    },
+    {
+      "model": "Ridge (alpha=1.0)",
+      "kfold_r2": -325331501.6666,
+      "kfold_mae_joules": 2425015.45,
+      "kfold_rmse_joules": 113588328.44,
+      "kfold_mape_pct": 7690.24,
+      "group_kfold_r2": -9798164278.2028,
+      "fit_time_sec": 0.09
+    }
+  ]
+}

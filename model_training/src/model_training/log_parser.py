@@ -22,7 +22,7 @@ import re
 from typing import Dict, List, Optional, Tuple
 import polars as pl
 
-from .models import PowerProfile
+from energy_placement.models import PowerProfile
 
 
 @dataclass
@@ -322,7 +322,7 @@ class GoogleSimLogParser:
                     .agg(pl.col("p_inst").sum().alias("pm_watts"))
                     .join(mpdu_df.select(["machine_id", "pdu"]), on="machine_id", how="inner")
                     .group_by(["start_time", "pdu"])
-                    .agg(pl.col("pm_watts").sum().alias("p_pdu_calc"))
+                    .agg(pl.col("p_pdu_calc").sum() if "p_pdu_calc" in [] else pl.col("pm_watts").sum().alias("p_pdu_calc"))
                 )
                 pdu_clean = (
                     pdu_df.rename({"time": "start_time"})
