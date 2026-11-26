@@ -21,6 +21,7 @@ from .placer import EnergyAwarePlacementEngine, TaskEnergyPredictor
 
 
 class PlacementRequestHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     engine: EnergyAwarePlacementEngine = None  # type: ignore
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -89,7 +90,8 @@ def main() -> None:
     p_serve.add_argument("--model", default=None, help="Optional path to .joblib model (defaults to bundled model)")
     p_serve.add_argument("--host", default="127.0.0.1", help="Bind address")
     p_serve.add_argument("--port", type=int, default=8765, help="Bind port")
-    p_serve.add_argument("--max-cpu", type=float, default=0.90, help="Max host CPU threshold (0..1)")
+    p_serve.add_argument("--max-cpu", type=float, default=0.25, help="Max host CPU threshold (0..1)")
+    p_serve.add_argument("--max-ram", type=float, default=0.25, help="Max host RAM threshold (0..1)")
 
     args = parser.parse_args()
 
@@ -111,7 +113,11 @@ def main() -> None:
 
     elif args.command == "serve":
         predictor = TaskEnergyPredictor.load(args.model)
-        engine = EnergyAwarePlacementEngine(predictor, max_cpu_util_threshold=args.max_cpu)
+        engine = EnergyAwarePlacementEngine(
+            predictor,
+            max_cpu_util_threshold=args.max_cpu,
+            max_ram_util_threshold=args.max_ram,
+        )
         PlacementRequestHandler.engine = engine
         server = HTTPServer((args.host, args.port), PlacementRequestHandler)
         print(f"Energy-Aware Placement REST Server listening on http://{args.host}:{args.port}")

@@ -7,24 +7,36 @@ public class PowerModelGoogleNonLinearTst extends PowerModelHostSimple {
     private final double pBusy;
     private final double r;
     private final double alpha;
+    private final double pSleep;
 
     private double totalEnergyJoules = 0.0;
     private double totalLinearEnergyJoules = 0.0;
+    private double totalSleepEnergyJoules = 0.0;
     private double lastClock = 0.0;
     private double lastPower = 0.0;
     private double lastLinearPower = 0.0;
     private double maxUtilization = 0.0;
     private double weightedUtilizationTime = 0.0;
     private double activeTimeSeconds = 0.0;
+    private double sleepTimeSeconds = 0.0;
     private double lastUtilization = 0.0;
     private boolean lastActive = false;
 
     public PowerModelGoogleNonLinearTst(double pIdle, double pBusy, double r, double alpha) {
+        this(pIdle, pBusy, r, alpha, 30.0);
+    }
+
+    public PowerModelGoogleNonLinearTst(double pIdle, double pBusy, double r, double alpha, double pSleep) {
         super(pBusy * alpha, pIdle * alpha);
         this.pIdle = pIdle;
         this.pBusy = pBusy;
         this.r = r;
         this.alpha = alpha;
+        this.pSleep = pSleep;
+    }
+
+    public double evaluateSleepPower() {
+        return pSleep * alpha;
     }
 
     public double evaluateNonLinearPower(double utilization) {
@@ -75,6 +87,9 @@ public class PowerModelGoogleNonLinearTst extends PowerModelHostSimple {
                 if (lastActive) {
                     activeTimeSeconds += timeDiff;
                     weightedUtilizationTime += lastUtilization * timeDiff;
+                } else {
+                    sleepTimeSeconds += timeDiff;
+                    totalSleepEnergyJoules += evaluateSleepPower() * timeDiff;
                 }
                 lastClock = currentClock;
             }
@@ -98,6 +113,26 @@ public class PowerModelGoogleNonLinearTst extends PowerModelHostSimple {
         return totalLinearEnergyJoules;
     }
 
+    public double getTotalSleepEnergyConsumed() {
+        updateFromHost();
+        return totalSleepEnergyJoules;
+    }
+
+    public double getTotalEnergyWithSleepConsumed() {
+        updateFromHost();
+        return totalEnergyJoules + totalSleepEnergyJoules;
+    }
+
+    public double getTotalStaticActiveIdleEnergyConsumed() {
+        updateFromHost();
+        return (pIdle * alpha) * activeTimeSeconds;
+    }
+
+    public double getTotalDynamicEnergyConsumed() {
+        updateFromHost();
+        return Math.max(0.0, totalEnergyJoules - getTotalStaticActiveIdleEnergyConsumed());
+    }
+
     public double getMaxUtilization() {
         return maxUtilization;
     }
@@ -108,5 +143,9 @@ public class PowerModelGoogleNonLinearTst extends PowerModelHostSimple {
 
     public double getActiveTimeSeconds() {
         return activeTimeSeconds;
+    }
+
+    public double getSleepTimeSeconds() {
+        return sleepTimeSeconds;
     }
 }
